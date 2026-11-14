@@ -1,4 +1,4 @@
-from skills_db import SKILL_CATEGORIES
+from src.skills_db import SKILL_CATEGORIES
 
 
 def extract_skills(text):

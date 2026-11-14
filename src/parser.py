@@ -1,4 +1,4 @@
-import PyPDF2
+from pypdf import PdfReader
 
 def extract_text_from_pdf(file_path: str) -> str:
     """
@@ -13,7 +13,7 @@ def extract_text_from_pdf(file_path: str) -> str:
 
     try:
         with open(file_path, "rb") as file:
-            reader = PyPDF2.PdfReader(file)
+            reader = PdfReader(file)
 
             for page in reader.pages:
                 page_text = page.extract_text()

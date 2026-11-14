@@ -2,8 +2,8 @@ import streamlit as st
 import os
 import uuid
 
-from skill_extractor import extract_skills, categorize_skills, compare_skills
-from resume_validator import is_resume
+from src.skill_extractor import extract_skills, categorize_skills, compare_skills
+from src.resume_validator import is_resume
 
 from src.parser import extract_text_from_pdf
 from src.preprocess import preprocess_text
