@@ -5,6 +5,7 @@ import uuid
 from src.skill_extractor import (
     extract_skills, extract_jd_skills, categorize_skills, compare_skills,display_name 
 )
+from src.scoring import calculate_match
 from src.resume_validator import is_resume
 
 from src.parser import extract_text_from_pdf
@@ -62,13 +63,14 @@ if st.button("Analyze Resume"):
 
             # Step 4: Similarity Score
             score = calculate_similarity(resume_vec, jd_vec)
-            match_percentage = round(score * 100, 2)
 
             # Step 5: Skill Extraction
             # Use the ORIGINAL text here, not the cleaned text
             jd_required, jd_nice = extract_jd_skills(jd_text)
             jd_skills = jd_required + jd_nice
             resume_skills = extract_skills(resume_text)
+
+            result = calculate_match(jd_required, jd_nice, resume_skills, score)
 
             matched_skills, missing_skills = compare_skills(jd_skills, resume_skills)
 
@@ -87,8 +89,16 @@ if st.button("Analyze Resume"):
             # -------- OUTPUT --------
 
             st.subheader("📊 Match Score")
-            st.progress(int(match_percentage))
-            st.write(f"**Match Percentage: {match_percentage}%**")
+            st.progress(result["overall"])
+            st.write(f"**Overall Match: {result['overall']}%**")
+
+            if result["no_skills_detected"]:
+                st.warning("No known skills were found in this job description, so the score is based on wording similarity only.")
+            else:
+                st.write(f"Required skills matched: {result['required_found']} of {result['required_total']}")
+                if result["nice_total"] > 0:
+                    st.write(f"Nice-to-have skills matched: {result['nice_found']} of {result['nice_total']}")
+                st.write(f"Skill match: {result['skill_score']}%  |  Wording similarity: {result['wording_similarity']}%")
 
             st.subheader("✅ Matched Skills")
             if categorized_matched:
