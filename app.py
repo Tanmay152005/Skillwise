@@ -2,7 +2,9 @@ import streamlit as st
 import os
 import uuid
 
-from src.skill_extractor import extract_skills, categorize_skills, compare_skills
+from src.skill_extractor import (
+    extract_skills, extract_jd_skills, categorize_skills, compare_skills,display_name 
+)
 from src.resume_validator import is_resume
 
 from src.parser import extract_text_from_pdf
@@ -63,8 +65,10 @@ if st.button("Analyze Resume"):
             match_percentage = round(score * 100, 2)
 
             # Step 5: Skill Extraction
-            jd_skills = extract_skills(clean_jd)
-            resume_skills = extract_skills(clean_resume)
+            # Use the ORIGINAL text here, not the cleaned text
+            jd_required, jd_nice = extract_jd_skills(jd_text)
+            jd_skills = jd_required + jd_nice
+            resume_skills = extract_skills(resume_text)
 
             matched_skills, missing_skills = compare_skills(jd_skills, resume_skills)
 
@@ -89,7 +93,7 @@ if st.button("Analyze Resume"):
             st.subheader("✅ Matched Skills")
             if categorized_matched:
                 for category, skills in categorized_matched.items():
-                    formatted_skills = [skill.title() for skill in skills]
+                    formatted_skills = [display_name(skill) for skill in skills]
                     st.write(f"**{category}:** {', '.join(formatted_skills)}")
             else:
                 st.warning("No matched skills detected.")
@@ -97,7 +101,7 @@ if st.button("Analyze Resume"):
             st.subheader("❌ Missing Skills")
             if categorized_missing:
                 for category, skills in categorized_missing.items():
-                    formatted_skills = [skill.title() for skill in skills]
+                    formatted_skills = [display_name(skill) for skill in skills]
                     st.write(f"**{category}:** {', '.join(formatted_skills)}")
             else:
                 st.success("No major skills missing 🎉")
