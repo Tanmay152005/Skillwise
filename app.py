@@ -1,21 +1,37 @@
+import logging
+
 import streamlit as st
 
-from src.parser import extract_text_from_pdf
-from src.preprocess import preprocess_text
-from src.vectorizer import get_tfidf_vectors
-from src.similarity import calculate_similarity
-from src.skill_extractor import (
-    extract_skills, extract_jd_skills, categorize_skills, compare_skills, display_name
-)
-from src.scoring import calculate_match
-from src.resume_validator import is_resume
-from src.gemini_service import get_resume_feedback
+from src.pipeline import analyze
+from src.skill_extractor import display_name
+from src.scoring import REQUIRED_WEIGHT, NICE_WEIGHT, SKILLS_SHARE, WORDING_SHARE
+
+logger = logging.getLogger(__name__)
 
 MAX_FILE_MB = 5
+MIN_JD_WORDS = 30
+
+
+def show_skill_groups(categorized):
+    for category, skills in categorized.items():
+        names = [display_name(skill) for skill in skills]
+        st.write(f"**{category}:** {', '.join(names)}")
 
 st.set_page_config(page_title="AI Resume Analyzer", layout="wide")
 
 st.title("📄 AI Resume Analyzer")
+
+with st.expander("How the score works"):
+    st.write(
+        f"The overall score is **{int(SKILLS_SHARE * 100)}% skill match** and "
+        f"**{int(WORDING_SHARE * 100)}% wording similarity**."
+    )
+    st.write(
+        f"Skill match counts each required skill {REQUIRED_WEIGHT} points and each "
+        f"nice-to-have skill {NICE_WEIGHT} point. Wording similarity measures how much "
+        "the resume and the job description use the same words and phrases."
+    )
+    st.caption("The score is a guide to help you improve your resume, not a hiring decision.")
 
 # Layout
 col1, col2 = st.columns(2)
@@ -34,6 +50,7 @@ use_ai = st.checkbox(
 )
 
 if st.button("Analyze Resume"):
+    st.session_state.pop("analysis", None)   # remove the previous result
 
     if not jd_text or not uploaded_file:
         st.warning("Please provide both Resume and Job Description")
@@ -42,99 +59,72 @@ if st.button("Analyze Resume"):
         st.error(f"File is too large. Please upload a PDF under {MAX_FILE_MB} MB.")
 
     else:
+        if len(jd_text.split()) < MIN_JD_WORDS:
+            st.warning("This job description is very short, so the results may not be accurate.")
+
         try:
-            # Step 1: Extract Resume Text (straight from the uploaded file)
-            resume_text = extract_text_from_pdf(uploaded_file)
-
-            # Step 1.5: Validate Resume
-            if not is_resume(resume_text):
-                st.error("Uploaded document does not appear to be a valid resume. Please upload a proper resume PDF.")
-                st.stop()
-
-            # Step 2: Preprocess Text (used only for the wording similarity)
-            clean_resume = preprocess_text(resume_text)
-            clean_jd = preprocess_text(jd_text)
-
-            # Step 3: TF-IDF Vectorization
-            resume_vec, jd_vec = get_tfidf_vectors(clean_resume, clean_jd)
-
-            # Step 4: Wording similarity (0 to 1)
-            score = calculate_similarity(resume_vec, jd_vec)
-
-            # Step 5: Skill Extraction (uses the ORIGINAL text)
-            jd_required, jd_nice = extract_jd_skills(jd_text)
-            jd_skills = jd_required + jd_nice
-            resume_skills = extract_skills(resume_text)
-
-            result = calculate_match(jd_required, jd_nice, resume_skills, score)
-
-            matched_skills, missing_skills = compare_skills(jd_skills, resume_skills)
-
-            categorized_matched = categorize_skills(matched_skills)
-            categorized_missing = categorize_skills(missing_skills)
-
-            # Step 6: AI feedback
-            if missing_skills:
-                with st.spinner("Getting AI suggestions..."):
-                    feedback = get_resume_feedback(
-                        resume_text,
-                        jd_text,
-                        [display_name(s) for s in matched_skills],
-                        [display_name(s) for s in missing_skills],
-                        use_ai=use_ai,
-                    )
-            else:
-                feedback = {
-                    "text": "✅ Your resume is already well aligned with the job description.",
-                    "source": "none",
-                    "error": None,
-                }
-
-            # -------- OUTPUT --------
-
-            st.subheader("📊 Match Score")
-            st.progress(result["overall"])
-            st.write(f"**Overall Match: {result['overall']}%**")
-
-            if result["no_skills_detected"]:
-                st.warning("No known skills were found in this job description, so the score is based on wording similarity only.")
-            else:
-                st.write(f"Required skills matched: {result['required_found']} of {result['required_total']}")
-                if result["nice_total"] > 0:
-                    st.write(f"Nice-to-have skills matched: {result['nice_found']} of {result['nice_total']}")
-                st.write(f"Skill match: {result['skill_score']}%  |  Wording similarity: {result['wording_similarity']}%")
-
-            st.subheader("✅ Matched Skills")
-            if categorized_matched:
-                for category, skills in categorized_matched.items():
-                    formatted_skills = [display_name(skill) for skill in skills]
-                    st.write(f"**{category}:** {', '.join(formatted_skills)}")
-            else:
-                st.warning("No matched skills detected.")
-
-            st.subheader("❌ Missing Skills")
-            if categorized_missing:
-                for category, skills in categorized_missing.items():
-                    formatted_skills = [display_name(skill) for skill in skills]
-                    st.write(f"**{category}:** {', '.join(formatted_skills)}")
-            else:
-                st.success("No major skills missing 🎉")
-
-            st.subheader("🤖 Suggestions")
-            if feedback["source"] == "fallback":
-                st.info("AI suggestions are unavailable right now. Showing general tips instead.")
-            elif feedback["source"] == "off":
-                st.caption("AI suggestions are turned off. Showing general tips.")
-
-            st.write(feedback["text"])
-
-            if feedback["error"]:
-                with st.expander("Technical details"):
-                    st.write(feedback["error"])
+            with st.spinner("Analyzing your resume..."):
+                st.session_state["analysis"] = analyze(uploaded_file, jd_text, use_ai)
 
         except ValueError as e:
-            # These messages are written for the user (bad PDF, scanned PDF, etc.)
+            # These messages are written for the user (bad PDF, not a resume, etc.)
             st.error(str(e))
 
-        except Exception as e:
-            st.error(f"Something went wrong: {e}")
+        except Exception:
+            logger.exception("Analysis failed")
+            st.error("Something went wrong while analyzing. Please try again or use a different file.")
+
+# -------- OUTPUT (shown from saved results, so it stays on screen) --------
+analysis = st.session_state.get("analysis")
+
+if analysis:
+    result = analysis["result"]
+
+    st.subheader("📊 Match Score")
+    st.progress(result["overall"])
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Overall match", f"{result['overall']}%")
+
+    if result["no_skills_detected"]:
+        m2.metric("Required skills", "n/a")
+        m3.metric("Wording similarity", f"{result['wording_similarity']}%")
+        st.warning("No known skills were found in this job description, so the score is based on wording similarity only.")
+    else:
+        m2.metric("Required skills", f"{result['required_found']} of {result['required_total']}")
+        m3.metric("Wording similarity", f"{result['wording_similarity']}%")
+        if result["nice_total"] > 0:
+            st.caption(
+                f"Nice-to-have skills matched: {result['nice_found']} of {result['nice_total']}  |  "
+                f"Skill match: {result['skill_score']}%"
+            )
+
+    st.subheader("✅ Matched Skills")
+    if analysis["categorized_matched"]:
+        show_skill_groups(analysis["categorized_matched"])
+    else:
+        st.warning("No matched skills detected.")
+
+    st.subheader("❌ Missing Required Skills")
+    if analysis["categorized_missing_required"]:
+        show_skill_groups(analysis["categorized_missing_required"])
+    else:
+        st.success("No required skills missing 🎉")
+
+    if analysis["categorized_missing_nice"]:
+        st.subheader("➕ Missing Nice-to-have Skills")
+        show_skill_groups(analysis["categorized_missing_nice"])
+
+    feedback = analysis["feedback"]
+
+    st.subheader("🤖 Suggestions")
+    if feedback["source"] == "fallback":
+        st.info("AI suggestions are unavailable right now. Showing general tips instead.")
+    elif feedback["source"] == "off":
+        st.caption("AI suggestions are turned off. Showing general tips.")
+
+    st.write(feedback["text"])
+
+    if feedback["error"]:
+        with st.expander("Technical details"):
+            st.write(feedback["error"])

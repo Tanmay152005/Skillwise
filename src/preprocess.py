@@ -1,10 +1,16 @@
+from functools import lru_cache
+
 import spacy
 
-# Load spaCy model
-nlp = spacy.load("en_core_web_sm")
+
+@lru_cache(maxsize=1)
+def get_nlp():
+    """Load the spaCy model only once, the first time it is needed."""
+    return spacy.load("en_core_web_sm")
+
 
 def preprocess_text(text: str) -> str:
-    doc = nlp(text.lower())
+    doc = get_nlp()(text.lower())
 
     tokens = []
 
