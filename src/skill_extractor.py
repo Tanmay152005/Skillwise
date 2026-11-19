@@ -46,8 +46,16 @@ _NICE_PATTERN = re.compile(
 )
 
 
+def _tidy(text):
+    """Fix spacing quirks that PDFs often have, e.g. 'REST  APIs' or 'CI/ CD'."""
+    text = re.sub(r"\s*/\s*", "/", text)   # 'CI/ CD' -> 'CI/CD'
+    text = re.sub(r"\s+", " ", text)        # many spaces/newlines -> one space
+    return text
+
+
 def extract_skills(text):
     """Return a sorted list of official skill names found in the text."""
+    text = _tidy(text)
     found = set()
     for skill, skill_patterns in _PATTERNS:
         if any(p.search(text) for p in skill_patterns):

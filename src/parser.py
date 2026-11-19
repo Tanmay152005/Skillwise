@@ -1,33 +1,48 @@
 from pypdf import PdfReader
 
-def extract_text_from_pdf(file_path: str) -> str:
-    """
-    Extract text from a PDF file.
-    Args:
-        file_path (str): Path to the PDF file
+MAX_PAGES = 10   # resumes are short, so only read the first pages
 
-    Returns:
-        str: Extracted text
-    """
-    text = ""
 
+def extract_text_from_pdf(file) -> str:
+    """
+    Extract text from a PDF.
+    `file` is the uploaded file object itself (no saving to disk needed).
+    Raises ValueError with a message that is safe to show to the user.
+    """
     try:
-        with open(file_path, "rb") as file:
-            reader = PdfReader(file)
+        reader = PdfReader(file)
+    except Exception:
+        raise ValueError(
+            "This file could not be read as a PDF. Please upload a different file."
+        ) from None
 
-            for page in reader.pages:
-                page_text = page.extract_text()
-                if page_text:
-                    text += page_text + " "
+    # Password-protected PDFs
+    if reader.is_encrypted:
+        try:
+            unlocked = reader.decrypt("")
+        except Exception:
+            unlocked = 0
+        if not unlocked:
+            raise ValueError(
+                "This PDF is password-protected. Please upload an unlocked copy."
+            )
 
-    except Exception as e:
-        raise Exception(f"Error reading PDF file: {e}")
+    text = ""
+    try:
+        for page in reader.pages[:MAX_PAGES]:
+            page_text = page.extract_text()
+            if page_text:
+                text += page_text + " "
+    except Exception:
+        raise ValueError(
+            "This file could not be read as a PDF. Please upload a different file."
+        ) from None
 
-    # Basic cleanup
     text = text.strip()
 
     if not text:
-        raise ValueError("No text could be extracted from the PDF.")
+        raise ValueError(
+            "This PDF looks scanned (no selectable text). Please upload a text-based PDF."
+        )
 
     return text
-

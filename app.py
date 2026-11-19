@@ -1,19 +1,17 @@
 import streamlit as st
-import os
-import uuid
-
-from src.skill_extractor import (
-    extract_skills, extract_jd_skills, categorize_skills, compare_skills,display_name 
-)
-from src.scoring import calculate_match
-from src.resume_validator import is_resume
 
 from src.parser import extract_text_from_pdf
 from src.preprocess import preprocess_text
 from src.vectorizer import get_tfidf_vectors
 from src.similarity import calculate_similarity
+from src.skill_extractor import (
+    extract_skills, extract_jd_skills, categorize_skills, compare_skills, display_name
+)
+from src.scoring import calculate_match
+from src.resume_validator import is_resume
 from src.gemini_service import get_resume_feedback
 
+MAX_FILE_MB = 5
 
 st.set_page_config(page_title="AI Resume Analyzer", layout="wide")
 
@@ -30,42 +28,40 @@ with col2:
     st.subheader("Upload Resume")
     uploaded_file = st.file_uploader("Upload PDF Resume", type=["pdf"])
 
+use_ai = st.checkbox(
+    "Use AI suggestions (resume text is sent to Google's Gemini API)",
+    value=True,
+)
 
 if st.button("Analyze Resume"):
 
     if not jd_text or not uploaded_file:
         st.warning("Please provide both Resume and Job Description")
 
+    elif uploaded_file.size > MAX_FILE_MB * 1024 * 1024:
+        st.error(f"File is too large. Please upload a PDF under {MAX_FILE_MB} MB.")
+
     else:
         try:
-            # Save file temporarily
-            file_id = str(uuid.uuid4())
-            file_path = f"temp_{file_id}.pdf"
-
-            with open(file_path, "wb") as f:
-                f.write(uploaded_file.read())
-
-            # Step 1: Extract Resume Text
-            resume_text = extract_text_from_pdf(file_path)
+            # Step 1: Extract Resume Text (straight from the uploaded file)
+            resume_text = extract_text_from_pdf(uploaded_file)
 
             # Step 1.5: Validate Resume
             if not is_resume(resume_text):
-                os.remove(file_path)
                 st.error("Uploaded document does not appear to be a valid resume. Please upload a proper resume PDF.")
                 st.stop()
 
-            # Step 2: Preprocess Text
+            # Step 2: Preprocess Text (used only for the wording similarity)
             clean_resume = preprocess_text(resume_text)
             clean_jd = preprocess_text(jd_text)
 
             # Step 3: TF-IDF Vectorization
             resume_vec, jd_vec = get_tfidf_vectors(clean_resume, clean_jd)
 
-            # Step 4: Similarity Score
+            # Step 4: Wording similarity (0 to 1)
             score = calculate_similarity(resume_vec, jd_vec)
 
-            # Step 5: Skill Extraction
-            # Use the ORIGINAL text here, not the cleaned text
+            # Step 5: Skill Extraction (uses the ORIGINAL text)
             jd_required, jd_nice = extract_jd_skills(jd_text)
             jd_skills = jd_required + jd_nice
             resume_skills = extract_skills(resume_text)
@@ -77,14 +73,22 @@ if st.button("Analyze Resume"):
             categorized_matched = categorize_skills(matched_skills)
             categorized_missing = categorize_skills(missing_skills)
 
-            # Step 6: Gemini Feedback
+            # Step 6: AI feedback
             if missing_skills:
-                feedback = get_resume_feedback(resume_text, jd_text, missing_skills)
+                with st.spinner("Getting AI suggestions..."):
+                    feedback = get_resume_feedback(
+                        resume_text,
+                        jd_text,
+                        [display_name(s) for s in matched_skills],
+                        [display_name(s) for s in missing_skills],
+                        use_ai=use_ai,
+                    )
             else:
-                feedback = "✅ Your resume is already well aligned with the job description."
-
-            # Cleanup temp file
-            os.remove(file_path)
+                feedback = {
+                    "text": "✅ Your resume is already well aligned with the job description.",
+                    "source": "none",
+                    "error": None,
+                }
 
             # -------- OUTPUT --------
 
@@ -117,7 +121,20 @@ if st.button("Analyze Resume"):
                 st.success("No major skills missing 🎉")
 
             st.subheader("🤖 Suggestions")
-            st.write(feedback)
+            if feedback["source"] == "fallback":
+                st.info("AI suggestions are unavailable right now. Showing general tips instead.")
+            elif feedback["source"] == "off":
+                st.caption("AI suggestions are turned off. Showing general tips.")
+
+            st.write(feedback["text"])
+
+            if feedback["error"]:
+                with st.expander("Technical details"):
+                    st.write(feedback["error"])
+
+        except ValueError as e:
+            # These messages are written for the user (bad PDF, scanned PDF, etc.)
+            st.error(str(e))
 
         except Exception as e:
-            st.error(f"Error: {e}")
+            st.error(f"Something went wrong: {e}")
