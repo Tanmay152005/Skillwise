@@ -20,7 +20,7 @@ def show_skill_groups(categorized):
 st.set_page_config(page_title="Skillwise", layout="wide")
 
 st.title("📄 Skillwise")
-st.caption("Find the skills your resume is missing.")
+st.caption("Find the skills your resume is missing")
 
 with st.expander("How the score works"):
     st.write(
