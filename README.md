@@ -33,14 +33,6 @@ An AI-powered web application that analyzes resumes against job descriptions and
 - **NLP:** spaCy  
 - **ML Logic:** TF-IDF, Cosine Similarity (scikit-learn)  
 - **AI:** Google Gemini API  
-- **PDF Parsing:** PyPDF2  
+- **PDF Parsing:** pypdf  
 
-## Enhancements made
- - Added resume_validator.py which ensures only resumes are uploaded
- - Added skills_db.py with categorized tech skill directory
- - Added skill_extractor.py for skill matching and comparison
- - Updated app.py to use skill-based matching with category display
-
- 
----
 

@@ -100,10 +100,3 @@ def categorize_skills(skills):
             categorized[category] = sorted(matched)
 
     return categorized
-
-
-def compare_skills(jd_skills, resume_skills):
-    matched = sorted(set(jd_skills) & set(resume_skills))
-    missing = sorted(set(jd_skills) - set(resume_skills))
-
-    return matched, missing
