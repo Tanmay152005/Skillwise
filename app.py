@@ -17,9 +17,10 @@ def show_skill_groups(categorized):
         names = [display_name(skill) for skill in skills]
         st.write(f"**{category}:** {', '.join(names)}")
 
-st.set_page_config(page_title="AI Resume Analyzer", layout="wide")
+st.set_page_config(page_title="Skillwise", layout="wide")
 
-st.title("📄 AI Resume Analyzer")
+st.title("📄 Skillwise")
+st.caption("Find the skills your resume is missing.")
 
 with st.expander("How the score works"):
     st.write(

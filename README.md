@@ -35,4 +35,3 @@ An AI-powered web application that analyzes resumes against job descriptions and
 - **AI:** Google Gemini API  
 - **PDF Parsing:** pypdf  
 
-
