@@ -1,0 +1,26 @@
+Python Backend Developer
+
+About the role:
+We are looking for a Python Backend Developer to join our product engineering team. You will design, build and maintain the server-side systems behind our web and mobile applications, working closely with frontend developers, product managers and designers. This is a full-time position with a hybrid working model.
+
+Responsibilities:
+Design and develop clean, reliable and well-documented backend services.
+Build and maintain REST APIs that serve our web and mobile clients.
+Model data, write efficient queries and keep our database fast and consistent.
+Package services in containers and deploy them to the cloud.
+Review code written by teammates and share knowledge through documentation.
+Investigate production issues, find the root cause and put long-term fixes in place.
+Collaborate with the team to plan work, estimate tasks and deliver on time.
+
+Requirements:
+Strong Python, Django or FastAPI, PostgreSQL, Docker, AWS, REST APIs, Git
+2 or more years of professional experience building backend applications.
+A good understanding of how to design secure, scalable and maintainable APIs.
+Comfortable writing readable code, with clear naming and sensible structure.
+Clear communication skills and the ability to work well in a small team.
+
+Nice to have:
+Kubernetes, CI/CD, Redis, microservices
+
+About us:
+We are a small, friendly team that values learning, ownership and honest feedback. We offer flexible working hours, a learning budget and the chance to work on products used by thousands of people every day.
